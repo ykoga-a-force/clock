@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>とけい</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #fff8e7 0%, #fde8c8 50%, #fcd5a8 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fredoka One', cursive;
+  }
+
+  .main-layout {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    width: 100%;
+    max-width: 960px;
+    padding: 16px;
+  }
+
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    min-width: 200px;
+  }
+
+  /* 背景の装飾 */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at 20% 20%, rgba(255,220,100,0.3) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(255,160,100,0.3) 0%, transparent 40%);
+    pointer-events: none;
+  }
+
+  h1 {
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    color: #d04000;
+    margin-bottom: 18px;
+    letter-spacing: 0.06em;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.08);
+  }
+
+  .clock-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 外側の影リング */
+  .clock-shadow {
+    position: absolute;
+    width: calc(var(--r) * 2 + 24px);
+    height: calc(var(--r) * 2 + 24px);
+    border-radius: 50%;
+    background: radial-gradient(circle, #f9c97a 30%, #f0a040 100%);
+    box-shadow: 0 12px 40px rgba(200,100,0,0.3), 0 4px 12px rgba(0,0,0,0.15);
+  }
+
+  canvas {
+    position: relative;
+    cursor: grab;
+    touch-action: none;
+    border-radius: 50%;
+  }
+  canvas:active { cursor: grabbing; }
+
+  /* 時刻表示エリア全体 */
+  .time-display-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .time-display {
+    background: #fff;
+    border-radius: 16px;
+    padding: 10px 28px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    border: 3px solid #f0a040;
+    text-align: center;
+    width: 100%;
+  }
+
+  .time-display.h24 {
+    border-color: #6366f1;
+  }
+
+  .time-display .time-text {
+    font-size: clamp(2rem, 6vw, 3rem);
+    color: #d04000;
+    letter-spacing: 0.04em;
+  }
+
+  .time-display.h24 .time-text {
+    color: #4338ca;
+  }
+
+  .time-display .hint {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900;
+    font-size: clamp(0.7rem, 2vw, 0.9rem);
+    color: #888;
+    margin-top: 2px;
+    letter-spacing: 0.02em;
+  }
+
+  /* 操作説明 */
+  .instruction {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .badge {
+    background: white;
+    border-radius: 40px;
+    padding: 6px 18px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: clamp(0.65rem, 2vw, 0.82rem);
+    color: #555;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    border: 2px solid #fcd5a8;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot-hour   { width: 12px; height: 12px; border-radius: 50%; background: #2563eb; display: inline-block; }
+  .dot-minute { width: 12px; height: 12px; border-radius: 50%; background: #dc2626; display: inline-block; }
+
+  /* リセットボタン */
+  .reset-btn {
+    background: white;
+    border: 2.5px solid #d04000;
+    border-radius: 40px;
+    padding: 7px 20px;
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(0.8rem, 2.5vw, 1rem);
+    color: #d04000;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(208,64,0,0.15);
+    transition: background 0.2s, color 0.2s;
+  }
+  .reset-btn:hover {
+    background: #fff3e0;
+  }
+
+  /* チェックボックス */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900;
+    font-size: clamp(0.8rem, 2.5vw, 1rem);
+    color: #4338ca;
+    background: white;
+    border: 2.5px solid #6366f1;
+    border-radius: 40px;
+    padding: 7px 20px;
+    box-shadow: 0 2px 8px rgba(99,102,241,0.15);
+    user-select: none;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .toggle-label:hover {
+    background: #eef2ff;
+  }
+
+  .toggle-label input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: #4338ca;
+    cursor: pointer;
+  }
+
+  /* 24時間表示を非表示 */
+  .time-display.h24 {
+    display: none;
+  }
+  .time-display.h24.visible {
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<h1>🕐 とけい</h1>
+
+<div class="main-layout">
+  <!-- 左：時計 -->
+  <div class="clock-wrapper">
+    <div class="clock-shadow" id="shadow"></div>
+    <canvas id="clock"></canvas>
+  </div>
+
+  <!-- 右：コントロールパネル -->
+  <div class="right-panel">
+    <div class="time-display-row">
+      <div class="time-display">
+        <div class="time-text" id="timeText">12:00</div>
+        <div class="hint">12じかん表記</div>
+      </div>
+      <div class="time-display h24">
+        <div class="time-text" id="timeText24">0:00</div>
+        <div class="hint">24じかん表記</div>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle24" onchange="toggle24h(this)">
+        24じかん表記をみる
+      </label>
+      <button class="reset-btn" onclick="resetClock()">🔄 リセット</button>
+    </div>
+
+    <div class="instruction">
+      <div class="badge"><span class="dot-hour"></span>みじかい針 = じかん（時）</div>
+      <div class="badge"><span class="dot-minute"></span>ながい針 = ふん（分）</div>
+      <div class="badge">🔗 針は いっしょに うごく</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('clock');
+const ctx = canvas.getContext('2d');
+const timeText = document.getElementById('timeText');
+
+// レスポンシブサイズ
+const BASE = Math.min(window.innerWidth, window.innerHeight, 500);
+const R = Math.floor(BASE * 0.38);
+const SIZE = R * 2 + 20;
+canvas.width = SIZE;
+canvas.height = SIZE;
+canvas.style.width  = SIZE + 'px';
+canvas.style.height = SIZE + 'px';
+
+// 影リングのサイズ合わせ
+document.getElementById('shadow').style.setProperty('--r', R + 'px');
+document.getElementById('shadow').style.width  = (R * 2 + 24) + 'px';
+document.getElementById('shadow').style.height = (R * 2 + 24) + 'px';
+
+const CX = SIZE / 2, CY = SIZE / 2;
+
+// 時刻状態：totalMinutes (0〜719 = 0:00〜11:59)
+let totalMinutes = 0;
+// AM/PMフラグ: 0 = 午前(0〜12時), 1 = 午後(12〜24時)
+let ampmFlag = 0;
+let prevTotalMinutes = 0;
+
+function minuteAngle(mins) {
+  // 0分 = 上(-π/2), 時計回り
+  return (mins / 60) * Math.PI * 2 - Math.PI / 2;
+}
+
+function hourAngle(mins) {
+  // 12時間で一周
+  return (mins / 720) * Math.PI * 2 - Math.PI / 2;
+}
+
+// ===== 描画 =====
+function draw() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+
+  // --- 文字盤の背景 ---
+  ctx.save();
+  ctx.shadowColor = 'rgba(150,80,0,0.18)';
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.arc(CX, CY, R, 0, Math.PI * 2);
+  ctx.fillStyle = '#fffdf5';
+  ctx.fill();
+  ctx.restore();
+
+  // --- 外枠 ---
+  ctx.beginPath();
+  ctx.arc(CX, CY, R, 0, Math.PI * 2);
+  ctx.strokeStyle = '#f0a040';
+  ctx.lineWidth = R * 0.045;
+  ctx.stroke();
+
+  // --- 分の目盛り線（60本） ---
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const isHour = i % 5 === 0;
+    const outer = R - R * 0.025;
+    const inner = isHour ? R - R * 0.14 : R - R * 0.065;
+    const lw    = isHour ? R * 0.022 : R * 0.01;
+    const color = isHour ? '#c86000' : '#d4a86a';
+
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(a) * outer, CY + Math.sin(a) * outer);
+    ctx.lineTo(CX + Math.cos(a) * inner, CY + Math.sin(a) * inner);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  // --- 数字 ---
+  const numR = R * 0.76;
+  const fontSize = Math.round(R * 0.21);
+  ctx.font = `900 ${fontSize}px 'Fredoka One', cursive`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let n = 1; n <= 12; n++) {
+    const a = (n / 12) * Math.PI * 2 - Math.PI / 2;
+    const nx = CX + Math.cos(a) * numR;
+    const ny = CY + Math.sin(a) * numR;
+
+    // 影
+    ctx.fillStyle = 'rgba(180,80,0,0.18)';
+    ctx.fillText(String(n), nx + 1.5, ny + 2.5);
+    // 本体
+    ctx.fillStyle = '#b84000';
+    ctx.fillText(String(n), nx, ny);
+  }
+
+  // --- 中心飾りリング ---
+  ctx.beginPath();
+  ctx.arc(CX, CY, R * 0.04, 0, Math.PI * 2);
+  ctx.fillStyle = '#e08020';
+  ctx.fill();
+
+  // --- 短針（時）描画 ---
+  const hAngle = hourAngle(totalMinutes);
+  drawHand(
+    hAngle,
+    R * 0.50,   // 長さ
+    R * 0.055,  // 幅
+    '#1e40af',  // 色
+    '#60a5fa',  // ハイライト
+    R * 0.085   // 後ろへの突出
+  );
+
+  // --- 長針（分）描画 ---
+  const mAngle = minuteAngle(totalMinutes % 60);
+  drawHand(
+    mAngle,
+    R * 0.74,
+    R * 0.038,
+    '#b91c1c',
+    '#f87171',
+    R * 0.1
+  );
+
+  // --- 中心キャップ ---
+  ctx.beginPath();
+  ctx.arc(CX, CY, R * 0.045, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.strokeStyle = '#c86000';
+  ctx.lineWidth = R * 0.018;
+  ctx.stroke();
+}
+
+function drawHand(angle, length, width, color, highlight, back) {
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.rotate(angle);
+
+  // 影
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.20)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 3;
+
+  // 針の形（丸みのある台形）
+  ctx.beginPath();
+  ctx.moveTo(-back, -width * 0.35);
+  ctx.lineTo(length * 0.88, -width * 0.5);
+  ctx.quadraticCurveTo(length, 0, length * 0.88, width * 0.5);
+  ctx.lineTo(-back, width * 0.35);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+
+  // ハイライト
+  ctx.beginPath();
+  ctx.moveTo(0, -width * 0.2);
+  ctx.lineTo(length * 0.8, -width * 0.22);
+  ctx.strokeStyle = highlight;
+  ctx.lineWidth = width * 0.28;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.45;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+draw();
+
+// ===== 時刻テキスト更新 =====
+const timeText24 = document.getElementById('timeText24');
+
+function updateTimeText() {
+  const h12 = Math.floor(totalMinutes / 60) % 12 || 12;
+  const m = Math.floor(totalMinutes % 60);
+  timeText.textContent = `${h12}:${String(m).padStart(2,'0')}`;
+
+  // 24時間表記
+  const hBase = Math.floor(totalMinutes / 60) % 12; // 0〜11
+  const h24 = ampmFlag === 0 ? hBase : hBase + 12;
+  timeText24.textContent = `${h24}:${String(m).padStart(2,'0')}`;
+}
+updateTimeText();
+
+// ===== ドラッグ操作 =====
+let dragging = false;
+let lastAngle = null;
+
+function getAngle(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width  / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const cx = (('touches' in e ? e.touches[0].clientX : e.clientX) - rect.left) * scaleX;
+  const cy = (('touches' in e ? e.touches[0].clientY : e.clientY) - rect.top)  * scaleY;
+  return Math.atan2(cy - CY, cx - CX);
+}
+
+function onStart(e) {
+  e.preventDefault();
+  dragging = true;
+  lastAngle = getAngle(e);
+}
+
+function onMove(e) {
+  if (!dragging) return;
+  e.preventDefault();
+  const a = getAngle(e);
+  let delta = a - lastAngle;
+
+  // 角度の折り返し補正
+  if (delta >  Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+
+  // 長針が delta ラジアン動く → 分換算
+  const deltaMins = (delta / (Math.PI * 2)) * 60;
+  totalMinutes += deltaMins;
+
+  // 0〜719 の範囲に収める（循環）
+  const before = prevTotalMinutes;
+  totalMinutes = ((totalMinutes % 720) + 720) % 720;
+
+  // 12時→0時 を越えた（時計回り）→ フラグ +1
+  if (before > 600 && totalMinutes < 120) {
+    ampmFlag = (ampmFlag + 1) % 2;
+  }
+  // 0時→12時 を越えた（反時計回り）→ フラグ -1
+  if (before < 120 && totalMinutes > 600) {
+    ampmFlag = (ampmFlag + 1) % 2;
+  }
+  prevTotalMinutes = totalMinutes;
+
+  lastAngle = a;
+  draw();
+  updateTimeText();
+}
+
+function onEnd() { dragging = false; lastAngle = null; }
+
+canvas.addEventListener('mousedown',  onStart, { passive: false });
+canvas.addEventListener('mousemove',  onMove,  { passive: false });
+canvas.addEventListener('mouseup',    onEnd);
+canvas.addEventListener('mouseleave', onEnd);
+canvas.addEventListener('touchstart', onStart, { passive: false });
+canvas.addEventListener('touchmove',  onMove,  { passive: false });
+canvas.addEventListener('touchend',   onEnd);
+
+// ===== リセット =====
+function resetClock() {
+  totalMinutes = 0;
+  prevTotalMinutes = 0;
+  ampmFlag = 0;
+  // チェックボックスも戻す
+  const cb = document.getElementById('toggle24');
+  cb.checked = false;
+  document.querySelector('.time-display.h24').classList.remove('visible');
+  draw();
+  updateTimeText();
+}
+
+// ===== 24時間表示トグル =====
+function toggle24h(cb) {
+  const el = document.querySelector('.time-display.h24');
+  if (cb.checked) {
+    el.classList.add('visible');
+  } else {
+    el.classList.remove('visible');
+  }
+}
+</script>
+</body>
+</html>
